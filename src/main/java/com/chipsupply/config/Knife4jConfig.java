@@ -8,10 +8,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Swagger/OpenAPI 配置类
+ * Knife4j/OpenAPI 配置类
  */
 @Configuration
-public class SwaggerConfig {
+public class Knife4jConfig {
 
     @Bean
     public OpenAPI openAPI() {

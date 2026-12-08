@@ -48,7 +48,11 @@ spring:
     basename: i18n/messages
     encoding: UTF-8
 
-
+# Knife4j API 文档配置
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
 
 # 日志配置
 logging:

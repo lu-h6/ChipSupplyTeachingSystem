@@ -29,6 +29,7 @@
         <hutool.version>5.8.25</hutool.version>
         <fastjson.version>2.0.47</fastjson.version>
         <lombok.version>1.18.30</lombok.version>
+        <knife4j.version>4.4.0</knife4j.version>
     </properties>
 
     <dependencies>
@@ -74,11 +75,11 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- Swagger -->
+        <!-- Knife4j（基于 springdoc-openapi 的增强 API 文档） -->
         <dependency>
-            <groupId>org.springdoc</groupId>
-            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-            <version>2.0.2</version>
+            <groupId>com.github.xiaoymin</groupId>
+            <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
+            <version>${knife4j.version}</version>
         </dependency>
     </dependencies>
 

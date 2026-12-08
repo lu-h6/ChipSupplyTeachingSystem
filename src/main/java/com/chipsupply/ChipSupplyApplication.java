@@ -22,7 +22,7 @@ public class ChipSupplyApplication {
         System.out.println("==========================================");
         System.out.println("芯链 · 芯片采购实验室启动成功！");
         System.out.println("系统访问地址: http://localhost:8082");
-        System.out.println("API文档地址: http://localhost:8082/swagger-ui.html");
+        System.out.println("API文档地址: http://localhost:8082/doc.html");
         System.out.println("==========================================");
     }
 }
