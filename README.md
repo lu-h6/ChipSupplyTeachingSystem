@@ -1,225 +1,105 @@
-# 摩托车零部件采购管理系统
+# 芯链 · 芯片采购实验室
 
-## 项目介绍
+芯片供应链教学项目：Java 采购工作台 + MySQL 教学业务库 + Python 智能采购助理。供应商、制造商、EDU 料号、价格与订单均为虚构样本，供课堂演示选型、比价、库存和采购流程。
 
-这是一个基于SpringBoot的摩托车零部件采购管理系统，用于管理供应商、产品/零部件、采购订单、库存、客户和物流等业务。
+## 启动
 
-### 主要功能
-
-- **供应商管理**：管理供应商信息，包括信用评级、合作状态等
-- **产品管理**：管理摩托车零部件信息，包括分类、采购价格等
-- **采购订单**：管理采购订单的全流程，包括创建、审核、入库等
-- **库存管理**：管理库存，包括入库、出库、预警等功能
-- **客户管理**：管理客户信息，包括客户类型、折扣等级等
-- **物流管理**：管理物流信息，跟踪货物运输状态
-- **统计分析**：提供采购统计、库存预警等分析报表
-
-## 技术栈
-
-| 技术 | 版本 |
-|------|------|
-| Spring Boot | 2.7.18 |
-| MyBatis Plus | 3.5.6 |
-| MySQL | 8.0 |
-| Lombok | 1.18.x |
-| Swagger/OpenAPI | 1.7.0 |
-| Hutool | 5.8.25 |
-
-## 快速开始
-
-### 环境要求
-
-- JDK 1.8+
-- MySQL 8.0+
-- Maven 3.6+
-
-### 数据库配置
-
-1. 创建数据库（系统会自动创建，也可以手动创建）：
-
-```sql
-CREATE DATABASE motorparts_db CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-```
-
-2. 修改配置文件 `src/main/resources/application.yml` 中的数据库连接信息：
-
-```yaml
-spring:
-  datasource:
-    url: jdbc:mysql://localhost:3306/motorparts_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
-    username: root
-    password: 123456
-```
-
-### 构建项目
+需要 Java 17+、Maven、MySQL 8+；智能体另需 Python 3.11+、Node.js 和已配置的 OpenSandbox / 模型服务。
 
 ```bash
-# 克隆项目
-git clone <repository-url>
-
-# 进入项目目录
-cd MotorcyclePartsProcurementSystem
-
-# 编译项目
-mvn clean compile
-
-# 运行项目
-mvn spring-boot:run
+mvn clean test package
+java -jar target/ChipSupplyTeachingSystem-1.0.0.jar
 ```
 
-### 访问地址
+Java 默认运行在 **http://localhost:8081**，首次启动自动创建 `chip_supply_db` 和教学样本。`8080` 留给 OpenSandbox。数据库启动失败会明确报错，不使用前端假数据兜底。
 
-- **系统首页**：http://localhost:8080
-- **API文档**：http://localhost:8080/swagger-ui.html
+| 配置 | 默认值 / 含义 |
+|---|---|
+| `SERVER_PORT` | `8081` |
+| `CHIP_DB_URL` | `jdbc:mysql://localhost:3306/chip_supply_db?...`，可覆盖完整 JDBC URL |
+| `CHIP_DB_USER` | `root` |
+| `CHIP_DB_PASSWORD` | `123456`，本地教学默认值 |
+| `CHIP_DEMO_DATA` | `true`；`false` 只建表，不插入样本 |
 
-## 项目结构
+应用使用 `src/main/resources/application.yml` 配置。Java 包名为 `com.chipsupply`，入口为 `ChipSupplyApplication`。
 
-```
-src/main/java/com/motorparts/
-├── MotorpartsApplication.java          # 启动类
-├── config/                              # 配置类
-│   ├── MyBatisPlusConfig.java
-│   ├── WebMvcConfig.java
-│   └── SwaggerConfig.java
-├── controller/                          # 控制器层
-│   ├── SupplierController.java
-│   ├── PartController.java
-│   ├── PurchaseOrderController.java
-│   ├── InventoryController.java
-│   ├── CustomerController.java
-│   ├── LogisticsController.java
-│   └── StatisticsController.java
-├── service/                              # 服务层
-│   ├── SupplierService.java
-│   ├── PartService.java
-│   ├── PurchaseOrderService.java
-│   ├── InventoryService.java
-│   ├── CustomerService.java
-│   ├── LogisticsService.java
-│   └── impl/                             # 实现类
-├── mapper/                               # Mapper接口
-├── entity/                               # 实体类
-├── dto/                                  # 数据传输对象
-├── common/                               # 通用类
-│   ├── Result.java
-│   ├── PageResult.java
-│   ├── enums/
-│   └── exception/
-└── init/                                 # 数据初始化
-    └── DatabaseInitializer.java
+接口日志同时输出到启动控制台和 `logs/chipsupply.log`。每次 `/api/**` 请求会记录方法、路径、开始时间、HTTP 状态及耗时；接口异常由异常处理器记录。请求日志不读取请求体，也不打印请求头。HTTP 状态与响应 JSON 的业务 `code` 分别判断。
+
+教学环境默认开启 MyBatis SQL 调试日志，可查看执行 SQL、绑定参数及返回行数。设置 `CHIP_SQL_LOG_LEVEL=info` 可关闭 SQL 调试日志，接口访问日志仍保留。修改日志配置或 Java 代码后需重启服务。
+
+智能体项目位于本目录的 **ERP_OPENCLAW_bak/**，按要求只更新芯片相关 Markdown 文档，代码、配置、SQL 快照及 Vue 界面保持改造前版本：
+
+```bash
+cd ERP_OPENCLAW_bak
+python -m pip install -r requirements.txt
+npm --prefix frontend ci
+python scripts/init_mysql.py
+# 可选：使用本次启动的环境变量连接芯片 Java 服务
+JAVA_API_BASE_URL=http://localhost:8081/api MCP_PORT=8001 python start_web.py
 ```
 
-## 数据初始化
+上述启动示例适用于 `ERP_MCP_URL` 未另行指定、8001 空闲的本机环境，不会修改 `.env`。Python 会话库仍按原配置使用 `erp_agent_db`；启动后默认助理界面为 **http://localhost:3000**，聊天 API 为 `8090`。本次恢复代码后未重启智能体或重新执行端到端联调。配置说明见 [智能体 README](ERP_OPENCLAW_bak/README.md)。
 
-项目启动时会自动执行数据初始化，包括：
+## 教学工作台
 
-- 创建数据库表结构
-- 插入模拟数据（约30个供应商、60个产品、120个订单等）
+- **采购总览**：实时物料数、供应商数、本月金额、采购趋势与库存预警。
+- **芯片目录**：六类物料，按名称 / MPN / 物料编码检索；查看封装、温度等级、MOQ、交期；新建物料、发起采购。
+- **库存监控**：安全库存、预警筛选、入库 / 出库。数量单位为片。
+- **采购订单**：分页查询、状态筛选、查看明细、创建订单和更新状态。
+- **供应网络**：虚构供应商及信用评级。维护接口仍可通过 API 使用。
+- **智能采购助理文档**：芯片查询、供应商比价、补货分析与订单审批的课堂示例，使用原有智能体实现。
 
-### 初始化配置
+订单状态用于记录采购进度，库存通过独立出入库接口登记；更新“已入库”不会重复记入库存。订单金额由后端根据明细重算，校验数量、单价、重复物料和 MOQ。修改订单保留原主单和物流关系；不传明细就保留原明细。
 
-在 `application.yml` 中配置：
+## 同一套业务数据
 
-```yaml
-motorparts:
-  init:
-    enabled: true          # 是否启用数据初始化
-    insert-sample-data: true  # 是否插入模拟数据
+| 内容 | 数量 / 规则 |
+|---|---|
+| 芯片分类 | 微控制器、存储芯片、电源管理、模拟芯片、接口芯片、传感芯片 |
+| 采购物料 | 24 条；12 个 MPN，每个 MPN 对应两家供应商 |
+| 供应商 / 客户 / 员工 | 6 / 3 / 3 个虚构主体 |
+| 库存 | 24 条，4 条预警；ESD 教学库位 |
+| 采购订单 | 72 笔，日期相对首次初始化当天，覆盖近六个月 |
+| 报价页面 | 24 页，固定版本的课堂报价快照 |
+
+**唯一教学目录**：[docs/chip_catalog.json](docs/chip_catalog.json)。
+
+```bash
+# 生成 Java SQL、报价 HTML、智能体 Markdown 报价目录；不会连接数据库
+python3 scripts/generate_chip_assets.py
+# 远程或不同端口部署时指定沙箱能访问的 Java 地址
+python3 scripts/generate_chip_assets.py --quote-base-url http://host.docker.internal:8081
 ```
 
-### 模拟数据说明
+生成后重新打包 Java，重启智能体以重新上传技能。生成不会覆盖正在使用的数据库；已经初始化的数据库由 `chip_dataset` 版本标记识别，重启不重复加订单或改写用户记录。需要全新课堂样本时使用一个新的空数据库，再配置 `CHIP_DB_URL`。不要把生成器当成现有库的数据同步工具。
 
-- **供应商**：30条，包含Bosch、DENSO、Brembo等知名品牌
-- **产品**：60条，包含发动机类、车架类、电气类等分类
-- **采购订单**：120条，时间范围2024年至今
-- **客户**：40条，包含经销商、零售店、个人用户
-- **用户**：12条，包含管理员、采购员、仓管员、销售员
-- **库存**：60条，与产品一一对应
-- **物流**：80-100条，与已发货订单关联
+也可手动导入（与 Java 启动使用相同 schema 和 seed）：
 
-## API接口测试
-
-### 使用Swagger UI测试
-
-1. 启动项目后访问：http://localhost:8080/swagger-ui.html
-2. 在页面上可以看到所有API接口
-3. 点击任意接口可以查看详情和测试
-
-### 使用Postman测试
-
-1. 导入API文档或手动添加接口
-2. 基础URL：`http://localhost:8080/api`
-3. 示例请求：
-
-**创建供应商**
-```http
-POST http://localhost:8080/api/suppliers
-Content-Type: application/json
-
-{
-  "supplierCode": "SUP00031",
-  "name": "测试供应商",
-  "contactPerson": "张三",
-  "phone": "13800138000",
-  "email": "test@example.com",
-  "address": "上海市某区某路1号",
-  "creditRating": "A",
-  "status": 1
-}
+```bash
+mysql -u root -p < docs/database_schema.sql
 ```
 
-**分页查询**
-```http
-GET http://localhost:8080/api/suppliers?current=1&size=10
+业务表继续使用 `part`、`supplier`、`purchase_order`、`order_detail`、`inventory` 等名称，Java REST `/api/parts` 等接口提供芯片业务字段。Python MCP 工具实现保持原版，可用参数以原工具 Schema 为准。生成器在 `ERP_OPENCLAW_bak` 内只更新 Markdown 报价目录；该目录原有 SQL、YAML 保留原状。新库与原系统数据库分别保留。
+
+## 目录与验证
+
+| 路径 | 用途 |
+|---|---|
+| `chip-portal/` | 原生 HTML/CSS/JavaScript 采购门户，Maven 打入 static 资源 |
+| `src/main/java/com/chipsupply/` | Java 业务 API |
+| `src/main/resources/db/` | 唯一运行时 schema 和生成的 seed |
+| `scripts/generate_chip_assets.py` | 统一生成教学数据交付文件 |
+| `ERP_OPENCLAW_bak/src/agent/` | 原 Python 实现；仅 memory/AGENTS.md 更新芯片业务说明 |
+| `ERP_OPENCLAW_bak/src/skills/procurement/` | 芯片分析与报价 Markdown 文档；原 YAML 保留 |
+| `ERP_OPENCLAW_bak/frontend/` | 保留原版 Vue 采购助理界面 |
+
+```bash
+mvn test
 ```
 
-## 数据库设计
+接口说明：[docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md)。
+Python 原有测试命令见其 README；本轮只核对非 Markdown 文件与备份一致。上轮跨项目联调脚本与智能体截图对应已撤回的 Python 改版，不作为当前版本的验证结论，详见 [验证记录](docs/CHIP_MIGRATION_VALIDATION.md)。
 
-### 表结构
+本次替换的页面布局、芯片图形和教学样本在项目内生成，不依赖原商城品牌页面、商品图片或第三方网页素材。既有代码和依赖仍遵循各自授权；更换业务主题不等同于对整个项目进行权利审核。
 
-| 表名 | 说明 | 关联关系 |
-|------|------|----------|
-| supplier | 供应商表 | - |
-| part | 产品/零部件表 | supplier_id -> supplier |
-| purchase_order | 采购订单表 | supplier_id -> supplier, created_by -> user |
-| order_detail | 订单明细表 | order_id -> purchase_order, part_id -> part |
-| inventory | 库存表 | part_id -> part |
-| customer | 客户表 | - |
-| user | 用户表 | - |
-| logistics | 物流表 | order_id -> purchase_order |
-
-### 主要字段
-
-- 所有表都包含 `deleted`（逻辑删除）、`create_time`、`update_time` 字段
-- 金额字段使用 DECIMAL 类型确保精度
-- 时间字段使用 DATETIME 类型
-
-## 注意事项
-
-1. **首次运行**：首次运行时会自动创建表结构和插入模拟数据
-2. **重新初始化**：如果需要重新插入数据，可以先删除数据库中的数据，或设置 `motorparts.init.recreate-tables: true`
-3. **API测试**：建议使用Swagger UI进行API测试
-4. **密码说明**：用户密码已加密存储，默认密码为 `admin123`
-
-## 默认用户
-
-| 用户名 | 密码 | 角色 | 部门 |
-|--------|------|------|------|
-| admin | admin123 | 管理员 | 财务部 |
-| user1 | admin123 | 采购员 | 采购部 |
-| user2 | admin123 | 仓管员 | 仓储部 |
-| user3 | admin123 | 销售员 | 销售部 |
-
-## 文档
-
-- [API接口文档](docs/API_DOCUMENTATION.md)
-- [数据库表结构](docs/database_schema.sql)
-- [数据来源说明](docs/数据来源说明.txt)
-
-## 许可证
-
-本项目仅供学习和参考使用。
-
-## 联系方式
-
-如有问题，请联系项目维护者。
+可选启动示例使用独立 MCP 端口 `8001`，避免复用其他 ERP 项目在 `8000` 的旧业务连接；原配置文件的端口保持不变。

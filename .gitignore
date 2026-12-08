@@ -94,3 +94,14 @@ docs/_build/
 *.vdi
 *.vbox
 *.vbox-prev
+# Chip teaching workspace
+!src/main/resources/application.yml
+.mvn-repo/
+.claude/settings.local.json
+__pycache__/
+*.pyc
+node_modules/
+dist/
+.venv/
+.pytest_cache/
+ERP_OPENCLAW_bak/src/download/

@@ -5,13 +5,13 @@
          http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.motorparts</groupId>
-    <artifactId>MotorcyclePartsProcurementSystem</artifactId>
+    <groupId>com.chipsupply</groupId>
+    <artifactId>ChipSupplyTeachingSystem</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
 
-    <name>Motorcycle Parts Procurement System</name>
-    <description>摩托车零部件采购管理系统</description>
+    <name>Chip Supply Teaching System</name>
+    <description>芯链 · 芯片采购实验室</description>
 
     <parent>
         <groupId>org.springframework.boot</groupId>
@@ -83,6 +83,31 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- 将现有商城页面打包到 Spring Boot 默认静态资源目录。 -->
+            <resource>
+                <directory>chip-portal</directory>
+                <targetPath>static</targetPath>
+                <filtering>false</filtering>
+                <includes>
+                    <include>**/*.html</include>
+                    <include>**/*.css</include>
+                    <include>**/*.js</include>
+                    <include>**/*.png</include>
+                    <include>**/*.jpg</include>
+                    <include>**/*.jpeg</include>
+                    <include>**/*.svg</include>
+                    <include>**/*.webp</include>
+                    <include>**/*.ico</include>
+                </includes>
+                <excludes>
+                    <exclude>generate-pages.js</exclude>
+                </excludes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
@@ -95,7 +120,7 @@
                     </execution>
                 </executions>
                 <configuration>
-                    <mainClass>com.motorparts.MotorpartsApplication</mainClass>
+                    <mainClass>com.chipsupply.ChipSupplyApplication</mainClass>
                     <excludes>
                         <exclude>
                             <groupId>org.projectlombok</groupId>
