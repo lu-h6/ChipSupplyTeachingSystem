@@ -5,6 +5,8 @@ import argparse
 import html
 import json
 
+from procurement_agent_paths import resolve_procurement_agent_root
+
 ROOT = Path(__file__).resolve().parents[1]
 
 class SQL(str):
@@ -21,8 +23,9 @@ def insert(table, row):
     values = ', '.join(quote(v) for v in row.values())
     return f'INSERT INTO `{table}` ({columns}) VALUES ({values}) ON DUPLICATE KEY UPDATE id=id;'
 
-def generate(quote_base_url='http://host.docker.internal:8081'):
-    data = json.loads((ROOT / 'docs/chip_catalog.json').read_text())
+def generate(quote_base_url='http://host.docker.internal:8082'):
+    agent_root = resolve_procurement_agent_root(ROOT)
+    data = json.loads((ROOT / 'docs/chip_catalog.json').read_text(encoding='utf-8'))
     seed = ['-- 自动生成：python3 scripts/generate_chip_assets.py；重复导入不覆盖已有业务记录。']
     for i, (name, role) in enumerate([('教学管理员', 'admin'), ('采购实验员', 'purchase'), ('仓储实验员', 'warehouse')], 1):
         seed.append(insert('user', dict(id=i, username=f'lab_user_{i}', password='DISABLED_TEACHING_ACCOUNT', real_name=name, role=role, department='芯片采购实验室', email=f'user{i}@chip-lab.example', status=1)))
@@ -51,11 +54,11 @@ def generate(quote_base_url='http://host.docker.internal:8081'):
             seed.append(insert('logistics', dict(id=i, order_id=i, logistics_company='教学物流·防静电运输组', tracking_number=f'LAB-ESD-{i:05}', status=3 if status==4 else 2, ship_time=ordered, actual_arrival_time=actual, receiver='仓储实验员', remark='防静电袋 / 干燥剂 / 密封交接（教学场景）')))
     seed.append("INSERT IGNORE INTO chip_dataset(version) VALUES ('chip-lab-v2');")
     seed_sql = '\n'.join(seed)+'\n'
-    (ROOT/'src/main/resources/db/seed.sql').write_text(seed_sql)
-    schema=(ROOT/'src/main/resources/db/schema.sql').read_text()
+    (ROOT/'src/main/resources/db/seed.sql').write_text(seed_sql, encoding='utf-8')
+    schema=(ROOT/'src/main/resources/db/schema.sql').read_text(encoding='utf-8')
     exported='-- 芯链 · 芯片采购实验室。仅操作新的 chip_supply_db。\nCREATE DATABASE IF NOT EXISTS chip_supply_db CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;\nUSE chip_supply_db;\n'+schema+'\nSTART TRANSACTION;\n'+seed_sql+'COMMIT;\n'
     for name in ['docs/database_schema.sql']:
-        (ROOT/name).write_text(exported)
+        (ROOT/name).write_text(exported, encoding='utf-8')
     quotes=ROOT/'chip-portal/quotes';quotes.mkdir(parents=True,exist_ok=True)
     mappings=[]
     for p in data['parts']:
@@ -63,7 +66,7 @@ def generate(quote_base_url='http://host.docker.internal:8081'):
         rows={'制造商料号':p['manufacturerPartNumber'],'制造商':p['manufacturer'],'封装':p['packageType'],'参数':p['specification'],'温度等级':p['temperatureGrade'],'最小起订量':str(p['minOrderQuantity'])+' 片','标准交期':str(p['leadTimeDays'])+' 天','供应商':s['name'],'供应商编码':s['code'],'ERP 物料编码':p['partCode'],'价格口径':'人民币 / 片 / 教学参考单价；不含运费，未单独计算税额'}
         table=''.join(f'<div><dt>{html.escape(k)}</dt><dd>{html.escape(v)}</dd></div>' for k,v in rows.items())
         page=f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{p['model']} · {s['name']} · 芯链报价</title><link rel="stylesheet" href="/portal.css"><link rel="icon" href="/chip.svg"></head><body class="quote-body"><main class="quote-sheet"><a class="brand" href="/"><img src="/chip.svg" alt="">芯链 <span>CHIP SUPPLY LAB</span></a><p class="eyebrow">TEACHING QUOTATION / {p['partCode']}</p><h1>{p['name']}</h1><p class="muted">{p['model']} · {p['packageType']}</p><div class="quote-price">¥{p['purchasePrice']:.2f}<small> / 片</small></div><p class="notice">课堂参考报价 · 版本 chip-lab-v2 · 虚构产品</p><dl class="spec-list">{table}</dl><p class="muted">{data['dataNotice']} 此页为固定版本的供应商报价快照；ERP 当前价格请在采购工作台查询。</p><a class="primary" href="/#catalog">返回物料目录 →</a></main></body></html>'''
-        (quotes/(p['partCode']+'.html')).write_text(page)
+        (quotes/(p['partCode']+'.html')).write_text(page, encoding='utf-8')
         mappings.append({'part_code':p['partCode'],'part_name':p['name'],'manufacturer_part_number':p['manufacturerPartNumber'],'package_type':p['packageType'],'supplier':s['name'],'url':quote_base_url.rstrip('/')+'/quotes/'+p['partCode']+'.html'})
     lines = ['# 芯片教学报价目录', '', '版本：'+data['version']+'。'+data['dataNotice'], '',
              '以下为课堂固定报价快照；实际业务价格与库存以 Java API 返回为准。', '',
@@ -74,10 +77,10 @@ def generate(quote_base_url='http://host.docker.internal:8081'):
     lines += ['', '所有条目温度等级为工业级 -40~85°C，制造商为教学器件厂·逻辑工坊。', '',
               '默认 URL 面向本地 Docker/OpenSandbox；浏览器访问时可将 host.docker.internal 换为 localhost。',
               '本表仅为 Markdown 业务资料，不修改智能体代码、工具参数或连接配置。']
-    (ROOT/'ERP_OPENCLAW_bak/src/skills/procurement/supplier-price-urls/data/chip_quotes.md').write_text('\n'.join(lines)+'\n')
+    (agent_root/'src/skills/procurement/supplier-price-urls/data/chip_quotes.md').write_text('\n'.join(lines)+'\n', encoding='utf-8')
     print(f'Generated {len(data["parts"])} chip quotations, 72 orders, schema export and Markdown quote catalog.')
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--quote-base-url', default='http://host.docker.internal:8081', help='OpenSandbox 内可访问的 Java 服务地址')
+    parser.add_argument('--quote-base-url', default='http://host.docker.internal:8082', help='OpenSandbox 内可访问的 Java 服务地址')
     generate(parser.parse_args().quote_base_url)

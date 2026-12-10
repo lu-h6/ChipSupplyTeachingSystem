@@ -1,30 +1,61 @@
 """真实 Java/MySQL/MCP 联调：仅在芯片库内创建和清理 CL-TEST-* 测试记录。"""
 import asyncio
+import argparse
 import json
 import os
 from pathlib import Path
 import sys
+from urllib.parse import urlparse
 from uuid import uuid4
 
+import yaml
+
+from procurement_agent_paths import resolve_procurement_agent_root
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT/'ERP_OPENCLAW_bak/src'))
+AGENT_ROOT = resolve_procurement_agent_root(ROOT)
+sys.path.insert(0, str(AGENT_ROOT/'src'))
 import httpx
 import pymysql
 from fastmcp import Client
 from mcp_server.server_main import mcp
 from agent import env_utils as env
 
-async def main():
-    database=os.getenv('CHIP_VERIFY_DATABASE','chip_supply_db')
+
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--live-mcp', action='store_true', help='额外验证已启动的 ERP MCP HTTP 服务')
+    parser.add_argument('--live-chat', action='store_true', help='额外验证已启动的 Procurement FastAPI SSE 服务')
+    parser.add_argument('--agent-backend-url', help='覆盖 Procurement FastAPI 地址，默认 http://127.0.0.1:${BACKEND_PORT}')
+    return parser.parse_args()
+
+
+async def main(args):
+    database = os.getenv('CHIP_VERIFY_DATABASE', 'chip_supply_db')
     if not database.startswith('chip_'):
         raise RuntimeError('联调仅允许 chip_ 前缀的教学数据库')
-    db=pymysql.connect(host=os.getenv('CHIP_VERIFY_HOST',env.MYSQL_HOST),port=env.MYSQL_PORT,user=os.getenv('CHIP_DB_USER',env.MYSQL_USER),password=os.getenv('CHIP_DB_PASSWORD',env.MYSQL_PASSWORD),database=database,autocommit=True)
+    db = pymysql.connect(
+        host=os.getenv('CHIP_VERIFY_HOST', env.get_env('MYSQL_HOST', 'localhost')),
+        port=int(os.getenv('CHIP_VERIFY_PORT', env.get_env('MYSQL_PORT', '3306'))),
+        user=os.getenv('CHIP_DB_USER', env.get_env('MYSQL_USER', 'root')),
+        password=os.getenv('CHIP_DB_PASSWORD', env.get_env('MYSQL_PASSWORD', '')),
+        database=database,
+        autocommit=True,
+    )
     cursor=db.cursor()
     cursor.execute("SELECT version FROM chip_dataset")
     assert ('chip-lab-v2',) in cursor.fetchall()
-    catalog=json.loads((ROOT/'docs/chip_catalog.json').read_text())
-    mapping=json.loads((ROOT/'ERP_OPENCLAW_bak/src/skills/procurement/supplier-price-urls/data/url_mapping.yaml').read_text())
-    assert (ROOT/'docs/database_schema.sql').read_bytes()==(ROOT/'ERP_OPENCLAW_bak/chip_supply_db.sql').read_bytes()
+    catalog=json.loads((ROOT/'docs/chip_catalog.json').read_text(encoding='utf-8'))
+    mapping=yaml.safe_load((AGENT_ROOT/'src/skills/procurement/supplier-price-urls/data/url_mapping.yaml').read_text(encoding='utf-8'))
+    generated_seed_header = '-- 自动生成：python3 scripts/generate_chip_assets.py；重复导入不覆盖已有业务记录。\n'
+    seed_sql = (ROOT/'src/main/resources/db/seed.sql').read_text(encoding='utf-8')
+    exported_sql = (ROOT/'docs/database_schema.sql').read_text(encoding='utf-8')
+    agent_seed_sql = (AGENT_ROOT/'chip_supply_db.sql').read_text(encoding='utf-8')
+    assert seed_sql.startswith(generated_seed_header)
+    assert seed_sql in exported_sql
+    expected_agent_seed = seed_sql.removeprefix(generated_seed_header).replace('\r\n', '\n').removesuffix('\n')
+    actual_agent_seed = agent_seed_sql.replace('\r\n', '\n').removesuffix('\n')
+    assert expected_agent_seed == actual_agent_seed
     marker='CL-TEST-'+uuid4().hex[:12]
     test_order_ids=[]
     test_part_id=None
@@ -49,9 +80,12 @@ async def main():
                 assert part['leadTimeDays']==sample['leadTimeDays']
             matching=await request('GET','/parts/search?name=EDU-MCU-32A')
             assert len(matching)==2
+            parts_by_name = {part['name']: part for part in catalog['parts']}
             for entry in mapping['mappings']:
-                res=await api.get('../quotes/'+entry['part_code']+'.html')
-                assert res.status_code==200 and entry['manufacturer_part_number'] in res.text and entry['supplier'] in res.text
+                quote_path = urlparse(entry['url']).path
+                part = parts_by_name[entry['part_name']]
+                res=await api.get('..'+quote_path)
+                assert res.status_code==200 and part['manufacturerPartNumber'] in res.text and entry['supplier'] in res.text
             cursor.execute('SELECT COUNT(*) FROM purchase_order o WHERE ABS(o.total_amount-(SELECT COALESCE(SUM(d.subtotal),0) FROM order_detail d WHERE d.order_id=o.id AND d.deleted=0))>0.001')
             assert cursor.fetchone()[0]==0,'采购金额与明细不一致'
             for path in ['/statistics/dashboard','/statistics/monthly-trend','/inventory/warning','/orders/search-details?partName=EDU-MCU-32A']:
@@ -95,16 +129,20 @@ async def main():
             inventory=await request('GET','/inventory/page?partName=联调临时芯片')
             assert inventory['records'][0]['currentQuantity']==15
             assert inventory['records'][0]['partDetail']['manufacturerPartNumber']==marker
-            if '--live-mcp' in sys.argv:
+            if args.live_mcp:
                 async with Client(env.ERP_MCP_URL) as live:
                     vendor=await live.call_tool('supplier_query',{'supplier_id':1})
                     assert not vendor.is_error and '晶穹' in str(vendor.content),vendor
                     result=await live.call_tool('part_search',{'name':'EDU-MCU-32A'})
                     assert not result.is_error and 'EDU-MCU-32A' in str(result.content) and 'QFP-48' in str(result.content)
                 print('PASS: running MCP service points at chip inventory:', env.ERP_MCP_URL)
-            if '--live-chat' in sys.argv:
+            if args.live_chat:
                 thread='chip-chat-test-'+uuid4().hex
-                async with httpx.AsyncClient(base_url=env.BACKEND_URL, timeout=180, trust_env=False) as chat:
+                agent_backend_url = args.agent_backend_url or env.get_env(
+                    'AGENT_BACKEND_URL',
+                    f"http://127.0.0.1:{env.get_env('BACKEND_PORT', '8090')}",
+                )
+                async with httpx.AsyncClient(base_url=agent_backend_url, timeout=180, trust_env=False) as chat:
                     events=[]
                     try:
                         async with asyncio.timeout(180):
@@ -117,7 +155,7 @@ async def main():
                         output=''.join(e.get('content','') for e in events if e.get('type')=='token')
                         assert any(e.get('type')=='done' for e in events), '聊天没有完成'
                         assert 'EDU-MCU-32A' in output and 'QFP-48' in output and '晶穹' in output and '硅原' in output, output
-                        (ROOT/'docs/chip-chat-verification.txt').write_text('芯链智能体只读查询验证；不执行订单操作。\n\n'+output+'\n')
+                        (ROOT/'docs/chip-chat-verification.txt').write_text('芯链智能体只读查询验证；不执行订单操作。\n\n'+output+'\n', encoding='utf-8')
                         print('PASS: live model → chip analyst → MCP → Java/MySQL → streamed chip supplier table.')
                     finally:
                         await chat.delete('/api/history/'+thread)
@@ -125,10 +163,10 @@ async def main():
             print('PASS: 24 material contracts, 24 quotation pages, pagination, totals, MOQ validation, real MCP queries/partial update, logistics preservation and inventory boundaries.')
         finally:
             for order_id in test_order_ids:
-                cursor.execute('DELETE FROM purchase_order WHERE id=%s AND order_number=%s',(order_id,marker))
+                cursor.execute('DELETE FROM purchase_order WHERE id=%s',(order_id,))
             if test_part_id:
                 cursor.execute('DELETE FROM part WHERE id=%s AND part_code=%s',(test_part_id,marker))
             db.close()
 
 if __name__=='__main__':
-    asyncio.run(main())
+    asyncio.run(main(parse_args()))
